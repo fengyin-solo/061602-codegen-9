@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { Weather } from '@/types/game'
+import type { Weather, DayNight } from '@/types/game'
 import { computed } from 'vue'
 
 const props = defineProps<{
   weather: Weather
+  dayNightPhase: DayNight
 }>()
 
 interface RainParticle {
@@ -18,6 +19,15 @@ interface SnowParticle {
   left: number
   delay: number
   size: number
+}
+
+interface StarParticle {
+  id: number
+  left: number
+  top: number
+  size: number
+  delay: number
+  duration: number
 }
 
 const rainParticles = computed<RainParticle[]>(() => {
@@ -51,16 +61,68 @@ const snowParticles = computed<SnowParticle[]>(() => {
   }
   return []
 })
+
+const starParticles = computed<StarParticle[]>(() => {
+  if (props.dayNightPhase === 'night') {
+    return Array.from({ length: 20 }, (_, i) => ({
+      id: i,
+      left: Math.random() * 100,
+      top: Math.random() * 60,
+      size: 2 + Math.random() * 3,
+      delay: Math.random() * 3,
+      duration: 2 + Math.random() * 2,
+    }))
+  }
+  if (props.dayNightPhase === 'dusk') {
+    return Array.from({ length: 8 }, (_, i) => ({
+      id: i,
+      left: Math.random() * 100,
+      top: Math.random() * 40,
+      size: 1.5 + Math.random() * 2,
+      delay: Math.random() * 3,
+      duration: 2.5 + Math.random() * 2,
+    }))
+  }
+  return []
+})
+
+const showMoon = computed(() => props.dayNightPhase === 'night' || props.dayNightPhase === 'dusk')
+const showSun = computed(() => props.dayNightPhase === 'day' || props.dayNightPhase === 'dawn')
 </script>
 
 <template>
   <div class="absolute inset-0 pointer-events-none overflow-hidden z-0">
     <div
-      v-if="weather === 'sunny'"
+      v-if="showSun && weather === 'sunny'"
       class="absolute inset-0 bg-gradient-to-b from-yellow-200/20 via-transparent to-transparent"
     >
       <div class="absolute top-4 right-8 text-6xl opacity-40 animate-float">☀️</div>
     </div>
+
+    <div
+      v-if="showMoon"
+      class="absolute inset-0"
+    >
+      <div
+        class="absolute top-4 right-8 text-5xl animate-float"
+        :class="dayNightPhase === 'night' ? 'opacity-60' : 'opacity-30'"
+      >🌙</div>
+    </div>
+
+    <div
+      v-for="star in starParticles"
+      :key="`star-${star.id}`"
+      class="absolute rounded-full bg-white animate-sparkle"
+      :style="{
+        left: `${star.left}%`,
+        top: `${star.top}%`,
+        width: `${star.size}px`,
+        height: `${star.size}px`,
+        animationDelay: `${star.delay}s`,
+        animationDuration: `${star.duration}s`,
+        opacity: 0.7,
+      }"
+    />
 
     <div
       v-if="weather === 'rainy' || weather === 'stormy'"

@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Bird, Berry } from '@/types/game'
+import type { Bird, Berry, DayNight } from '@/types/game'
 import BirdSprite from './BirdSprite.vue'
 import BerryItem from './BerryItem.vue'
-import { STAGE_NAMES } from '@/utils/constants'
+import { STAGE_NAMES, DAYNIGHT_SKY_COLORS } from '@/utils/constants'
 
 const props = defineProps<{
   birds: Bird[]
   berries: Berry[]
   selectedBirdId?: string
+  dayNightPhase: DayNight
 }>()
 
 const emit = defineEmits<{
@@ -26,6 +27,12 @@ const displayBirds = computed(() => {
     return { bird, x, y, idx }
   })
 })
+
+const skyColors = computed(() => DAYNIGHT_SKY_COLORS[props.dayNightPhase])
+
+const leafOpacity = computed(() => props.dayNightPhase === 'night' ? 0.4 : props.dayNightPhase === 'dusk' ? 0.6 : 0.8)
+
+const bushOpacity = computed(() => props.dayNightPhase === 'night' ? 0.3 : props.dayNightPhase === 'dusk' ? 0.5 : 0.6)
 </script>
 
 <template>
@@ -34,8 +41,8 @@ const displayBirds = computed(() => {
       <svg viewBox="0 0 400 300" class="w-full h-full" preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" style="stop-color:#87CEEB;stop-opacity:0.4" />
-            <stop offset="100%" style="stop-color:#98FB98;stop-opacity:0.3" />
+            <stop offset="0%" :style="`stop-color:${skyColors[0]};stop-opacity:0.4`" />
+            <stop offset="100%" :style="`stop-color:${skyColors[1]};stop-opacity:0.3`" />
           </linearGradient>
           <radialGradient id="leafGrad" cx="50%" cy="50%">
             <stop offset="0%" style="stop-color:#228B22" />
@@ -45,14 +52,14 @@ const displayBirds = computed(() => {
 
         <rect width="400" height="300" fill="url(#skyGrad)" />
 
-        <g opacity="0.8">
+        <g :opacity="leafOpacity">
           <ellipse cx="50" cy="40" rx="60" ry="25" fill="#2d5a3d" />
           <ellipse cx="90" cy="30" rx="45" ry="20" fill="#3d7a4d" />
           <ellipse cx="350" cy="35" rx="70" ry="28" fill="#2d5a3d" />
           <ellipse cx="310" cy="25" rx="40" ry="18" fill="#3d7a4d" />
         </g>
 
-        <g opacity="0.6">
+        <g :opacity="bushOpacity">
           <ellipse cx="80" cy="260" rx="120" ry="50" fill="#1a472a" />
           <ellipse cx="320" cy="270" rx="140" ry="55" fill="#1a472a" />
           <ellipse cx="200" cy="280" rx="180" ry="40" fill="#1f4f32" />

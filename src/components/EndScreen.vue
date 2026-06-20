@@ -87,9 +87,9 @@ const handleHome = () => {
           </div>
 
           <div class="bg-white/5 rounded-2xl p-4 text-center border border-white/10">
-            <div class="text-3xl mb-2">🌟</div>
-            <div class="text-white/60 text-xs mb-1">照料加成</div>
-            <div class="font-bold text-2xl text-amber-400">+{{ score.personalityBonus }}</div>
+            <div class="text-3xl mb-2">🌙</div>
+            <div class="text-white/60 text-xs mb-1">夜护加成</div>
+            <div class="font-bold text-2xl text-indigo-400">+{{ score.nightCareBonus }}</div>
           </div>
         </div>
 
@@ -105,6 +105,8 @@ const handleHome = () => {
               <span>💔 离世 {{ state.totalDied }} 只</span>
               <span>💝 繁殖 {{ state.breedingCount }} 窝</span>
               <span>🐦 存活 {{ state.birds.filter(b => !b.isDead).length }} 只</span>
+              <span>🌙 度过 {{ state.nightsSurvived }} 个夜晚</span>
+              <span>🍒 夜间喂食 {{ state.nightFeedCount }} 次</span>
             </div>
           </div>
         </div>

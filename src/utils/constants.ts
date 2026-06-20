@@ -1,4 +1,4 @@
-import type { Weather, WeatherEffect, BerryType, GrowthStage, Personality } from '@/types/game'
+import type { Weather, WeatherEffect, BerryType, GrowthStage, Personality, DayNight, DayNightEffect } from '@/types/game'
 
 export const ATTR_MIN = 0
 export const ATTR_MAX = 100
@@ -110,3 +110,62 @@ export const BIRD_NAMES = [
   '糖糖', '圆圆', '小米', '小麦', '云朵', '星星', '月亮', '太阳',
   '小橘', '小蓝', '小绿', '小红', '阿黄', '阿白', '阿黑', '阿灰',
 ]
+
+export const DAYNIGHT_PHASE_THRESHOLDS: Record<DayNight, [number, number]> = {
+  dawn: [0, 0.15],
+  day: [0.15, 0.55],
+  dusk: [0.55, 0.65],
+  night: [0.65, 1.0],
+}
+
+export const DAYNIGHT_EFFECTS: Record<DayNight, DayNightEffect> = {
+  dawn: { hungerMod: 0.9, fearMod: 0.7, healthMod: 1.1, berrySpawnMod: 1.0 },
+  day: { hungerMod: 1.0, fearMod: 0.8, healthMod: 1.0, berrySpawnMod: 1.2 },
+  dusk: { hungerMod: 1.1, fearMod: 1.0, healthMod: 0.9, berrySpawnMod: 0.8 },
+  night: { hungerMod: 0.7, fearMod: 1.4, healthMod: 0.6, berrySpawnMod: 0.3, exploreChance: 0.06, nightmareChance: 0.04 },
+}
+
+export const DAYNIGHT_NAMES: Record<DayNight, string> = {
+  dawn: '🌅 黎明',
+  day: '☀️ 白天',
+  dusk: '🌇 黄昏',
+  night: '🌙 夜晚',
+}
+
+export const DAYNIGHT_COLORS: Record<DayNight, string> = {
+  dawn: 'from-orange-300/20 via-pink-200/15 to-amber-100/10',
+  day: 'from-amber-200/10 via-transparent to-yellow-100/10',
+  dusk: 'from-orange-400/25 via-rose-300/15 to-purple-400/20',
+  night: 'from-indigo-900/50 via-blue-900/40 to-purple-900/50',
+}
+
+export const DAYNIGHT_SKY_COLORS: Record<DayNight, [string, string]> = {
+  dawn: ['#FFB347', '#FF6B6B'],
+  day: ['#87CEEB', '#98FB98'],
+  dusk: ['#FF6B6B', '#4B0082'],
+  night: ['#0C1445', '#1A1A4E'],
+}
+
+export const DAYNIGHT_EVENTS: Record<DayNight, string[]> = {
+  dawn: [
+    '🌅 晨光初照，小鸟们开始苏醒~',
+    '🌱 清晨的露水让森林焕发生机',
+    '🎶 悦耳的鸟鸣声响彻林间',
+  ],
+  day: [
+    '☀️ 阳光明媚，正是觅食好时光！',
+    '🦋 一只蝴蝶飞过鸟巢，小鸟们好奇地张望',
+    '🌿 温暖的午后，小鸟们精神饱满',
+  ],
+  dusk: [
+    '🌇 夕阳西下，小鸟们开始回巢',
+    '🍂 晚风渐起，树叶沙沙作响',
+    '🔥 最后一缕阳光洒在鸟巢上',
+  ],
+  night: [
+    '🌙 夜幕降临，小鸟们蜷缩在巢中',
+    '✨ 星空下，巢中传来细碎的梦呓',
+    '🦉 远处传来猫头鹰的叫声，小鸟们有些不安',
+    '🍃 夜风吹过树梢，发出低沉的呢喃',
+  ],
+}

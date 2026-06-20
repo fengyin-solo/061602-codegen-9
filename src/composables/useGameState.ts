@@ -1,5 +1,5 @@
 import { reactive, computed, watch } from 'vue'
-import type { GameState, Bird, Berry, GrowthStage, Personality, BerryType, Weather, GameScore } from '@/types/game'
+import type { GameState, Bird, Berry, GrowthStage, Personality, BerryType, Weather, GameScore, DayNight } from '@/types/game'
 import {
   ATTR_MIN, ATTR_MAX, DEATH_THRESHOLD,
   STAGE_DURATION, FOOD_NEED_MULTIPLIER,
@@ -8,6 +8,7 @@ import {
   BERRY_VALUES, WEATHER_CHANGE_INTERVAL, WEATHER_EFFECTS,
   DAY_DURATION, INITIAL_FOOD, MIN_EGGS, MAX_EGGS,
   MAX_BREEDING_ROUNDS, BIRD_NAMES,
+  DAYNIGHT_PHASE_THRESHOLDS, DAYNIGHT_EFFECTS, DAYNIGHT_EVENTS,
 } from '@/utils/constants'
 import { randomInt, randomFloat, clamp, randomChoice, generateId, chance } from '@/utils/random'
 import { saveGame, loadGame, clearSave } from '@/utils/storage'
@@ -16,6 +17,7 @@ const createInitialState = (): GameState => ({
   phase: 'start',
   day: 1,
   dayProgress: 0,
+  dayNightPhase: 'dawn',
   currentWeather: 'sunny',
   nextWeatherChangeAt: Date.now() + WEATHER_CHANGE_INTERVAL,
   foodStock: INITIAL_FOOD,
@@ -25,6 +27,10 @@ const createInitialState = (): GameState => ({
   totalDied: 0,
   breedingCount: 0,
   maxBreedingRounds: MAX_BREEDING_ROUNDS,
+  nightFeedCount: 0,
+  dayFeedCount: 0,
+  nightsSurvived: 0,
+  nightEventsTriggered: 0,
   eventLog: [],
 })
 
@@ -139,15 +145,22 @@ const updateGame = (deltaMs: number) => {
     addEventLog(`📅 第 ${state.day} 天开始了！`, 'info')
   }
 
+  const prevPhase = state.dayNightPhase
+  state.dayNightPhase = resolveDayNightPhase(state.dayProgress)
+  if (prevPhase !== state.dayNightPhase) {
+    onDayNightTransition(prevPhase, state.dayNightPhase)
+  }
+
   if (Date.now() >= state.nextWeatherChangeAt) {
     changeWeather()
   }
 
   const weatherEffect = WEATHER_EFFECTS[state.currentWeather]
+  const dayNightEffect = DAYNIGHT_EFFECTS[state.dayNightPhase]
   const aliveBirds = state.birds.filter(b => !b.isDead)
 
   aliveBirds.forEach(bird => {
-    updateBird(bird, deltaMs, weatherEffect)
+    updateBird(bird, deltaMs, weatherEffect, dayNightEffect)
   })
 
   cleanupExpiredBerries()
@@ -155,7 +168,7 @@ const updateGame = (deltaMs: number) => {
   saveGame(state)
 }
 
-const updateBird = (bird: Bird, deltaMs: number, weatherEffect: ReturnType<typeof getWeatherEffects>) => {
+const updateBird = (bird: Bird, deltaMs: number, weatherEffect: ReturnType<typeof getWeatherEffects>, dayNightEffect: ReturnType<typeof getDayNightEffects>) => {
   if (bird.isDead) return
 
   if (bird.isAway && bird.awayUntil && Date.now() >= bird.awayUntil) {
@@ -181,21 +194,41 @@ const updateBird = (bird: Bird, deltaMs: number, weatherEffect: ReturnType<typeo
     ? FOOD_NEED_MULTIPLIER[bird.stage as keyof typeof FOOD_NEED_MULTIPLIER]
     : 1
 
-  const hungerDecay = HUNGER_DECAY_RATE * weatherEffect.hungerMod * stageMultiplier * (deltaMs / 1000)
+  const hungerDecay = HUNGER_DECAY_RATE * weatherEffect.hungerMod * dayNightEffect.hungerMod * stageMultiplier * (deltaMs / 1000)
   bird.hunger = clamp(bird.hunger - hungerDecay, ATTR_MIN, ATTR_MAX)
 
   if (bird.isSick) {
-    bird.health = clamp(bird.health - 0.8 * (deltaMs / 1000), ATTR_MIN, ATTR_MAX)
+    bird.health = clamp(bird.health - 0.8 * dayNightEffect.healthMod * (deltaMs / 1000), ATTR_MIN, ATTR_MAX)
   } else if (bird.hunger < 30) {
     bird.health = clamp(bird.health - 0.4 * (deltaMs / 1000), ATTR_MIN, ATTR_MAX)
   } else if (bird.hunger > 70 && bird.fear < 50) {
-    bird.health = clamp(bird.health + HEALTH_RECOVERY_RATE * weatherEffect.healthMod * (deltaMs / 1000), ATTR_MIN, ATTR_MAX)
+    bird.health = clamp(bird.health + HEALTH_RECOVERY_RATE * weatherEffect.healthMod * dayNightEffect.healthMod * (deltaMs / 1000), ATTR_MIN, ATTR_MAX)
   }
 
-  if (weatherEffect.fearMod > 1) {
-    bird.fear = clamp(bird.fear + (weatherEffect.fearMod - 1) * 2 * (deltaMs / 1000), ATTR_MIN, ATTR_MAX)
+  const effectiveFearMod = weatherEffect.fearMod * dayNightEffect.fearMod
+  if (effectiveFearMod > 1) {
+    bird.fear = clamp(bird.fear + (effectiveFearMod - 1) * 2 * (deltaMs / 1000), ATTR_MIN, ATTR_MAX)
   } else {
-    bird.fear = clamp(bird.fear - FEAR_DECAY_RATE * weatherEffect.fearMod * (deltaMs / 1000), ATTR_MIN, ATTR_MAX)
+    bird.fear = clamp(bird.fear - FEAR_DECAY_RATE * effectiveFearMod * (deltaMs / 1000), ATTR_MIN, ATTR_MAX)
+  }
+
+  if (dayNightEffect.nightmareChance && state.dayNightPhase === 'night' && !bird.isSick && !bird.isAway) {
+    const personalityMod = bird.personality === 'shy' ? 1.8 : bird.personality === 'bold' ? 0.4 : 1.0
+    if (chance(dayNightEffect.nightmareChance * personalityMod * (deltaMs / 10000))) {
+      bird.fear = clamp(bird.fear + randomInt(10, 20), ATTR_MIN, ATTR_MAX)
+      addEventLog(`😱 ${bird.name} 做了噩梦，惊醒后很害怕！`, 'warning')
+      state.nightEventsTriggered++
+    }
+  }
+
+  if (dayNightEffect.exploreChance && state.dayNightPhase === 'night' && !bird.isAway && bird.stage !== 'chick') {
+    const personalityMod = bird.personality === 'bold' ? 2.0 : bird.personality === 'curious' ? 1.5 : 0.3
+    if (chance(dayNightEffect.exploreChance * personalityMod * (deltaMs / 10000))) {
+      bird.isAway = true
+      bird.awayUntil = Date.now() + randomInt(10000, 25000)
+      addEventLog(`🌙 ${bird.name} 趁夜色外出探险了...`, 'warning')
+      state.nightEventsTriggered++
+    }
   }
 
   if (weatherEffect.awayChance && !bird.isAway && bird.stage !== 'chick') {
@@ -296,6 +329,26 @@ const buryBird = (birdId: string) => {
 
 const getWeatherEffects = () => WEATHER_EFFECTS[state.currentWeather]
 
+const getDayNightEffects = () => DAYNIGHT_EFFECTS[state.dayNightPhase]
+
+const resolveDayNightPhase = (progress: number): DayNight => {
+  for (const [phase, [start, end]] of Object.entries(DAYNIGHT_PHASE_THRESHOLDS)) {
+    if (progress >= start && progress < end) return phase as DayNight
+  }
+  return 'night'
+}
+
+const onDayNightTransition = (_from: DayNight, to: DayNight) => {
+  const events = DAYNIGHT_EVENTS[to]
+  if (events.length > 0) {
+    addEventLog(randomChoice(events), 'info')
+  }
+
+  if (to === 'night') {
+    state.nightsSurvived++
+  }
+}
+
 const changeWeather = () => {
   const newWeather = randomChoice(WEATHERS.filter(w => w !== state.currentWeather))
   state.currentWeather = newWeather
@@ -305,6 +358,9 @@ const changeWeather = () => {
 
 const spawnBerry = () => {
   if (state.berries.length >= BERRY_MAX_COUNT) return
+
+  const dayNightEffect = DAYNIGHT_EFFECTS[state.dayNightPhase]
+  if (!chance(dayNightEffect.berrySpawnMod)) return
 
   const type = randomChoice(BERRY_TYPES)
   state.berries.push({
@@ -342,6 +398,12 @@ const feedBird = (birdId: string, amount: number): boolean => {
   bird.feedingCount++
   bird.lastFedAt = Date.now()
   bird.justFed = true
+
+  if (state.dayNightPhase === 'night' || state.dayNightPhase === 'dusk') {
+    state.nightFeedCount++
+  } else {
+    state.dayFeedCount++
+  }
 
   if (bird.fear > 20) {
     const fearReduce = bird.personality === 'shy' ? 3 : bird.personality === 'gentle' ? 5 : 4
@@ -422,11 +484,16 @@ const calculateScore = (): GameScore => {
     ? aliveBirds.reduce((s, b) => s + (b.feedingCount > 10 ? 5 : 2), 0)
     : 0
 
+  const nightCareBonus = state.nightFeedCount > 0
+    ? Math.min(15, Math.floor(state.nightFeedCount * 1.5) + state.nightsSurvived * 2)
+    : 0
+
   const totalScore = Math.round(
     survivalRate * 40 +
     avgHealth * 0.3 +
     breedingBonus +
-    personalityBonus
+    personalityBonus +
+    nightCareBonus
   )
 
   let stars = 1
@@ -447,6 +514,7 @@ const calculateScore = (): GameScore => {
     avgHealth: Math.round(avgHealth),
     breedingBonus,
     personalityBonus,
+    nightCareBonus,
     stars,
     rank,
   }
@@ -474,7 +542,15 @@ const returnToStart = () => {
 const tryLoadGame = (): boolean => {
   const saved = loadGame()
   if (saved && saved.phase === 'playing' || saved?.phase === 'breeding') {
-    Object.assign(state, saved)
+    const defaults = createInitialState()
+    const migrated = { ...defaults, ...saved }
+    if (!migrated.dayNightPhase) migrated.dayNightPhase = 'dawn'
+    if (migrated.nightFeedCount == null) migrated.nightFeedCount = 0
+    if (migrated.dayFeedCount == null) migrated.dayFeedCount = 0
+    if (migrated.nightsSurvived == null) migrated.nightsSurvived = 0
+    if (migrated.nightEventsTriggered == null) migrated.nightEventsTriggered = 0
+    Object.assign(state, migrated)
+    state.dayNightPhase = resolveDayNightPhase(state.dayProgress)
     startGameLoop()
     return true
   }

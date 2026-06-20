@@ -1,5 +1,7 @@
 export type GrowthStage = 'egg' | 'chick' | 'juvenile' | 'subadult' | 'adult'
 
+export type DayNight = 'dawn' | 'day' | 'dusk' | 'night'
+
 export type Weather = 'sunny' | 'rainy' | 'snowy' | 'stormy'
 
 export type Personality = 'bold' | 'shy' | 'gentle' | 'curious' | 'stubborn'
@@ -40,10 +42,20 @@ export interface Berry {
   spawnedAt: number
 }
 
+export interface DayNightEffect {
+  hungerMod: number
+  fearMod: number
+  healthMod: number
+  berrySpawnMod: number
+  exploreChance?: number
+  nightmareChance?: number
+}
+
 export interface GameState {
   phase: GamePhase
   day: number
   dayProgress: number
+  dayNightPhase: DayNight
   currentWeather: Weather
   nextWeatherChangeAt: number
   foodStock: number
@@ -53,6 +65,10 @@ export interface GameState {
   totalDied: number
   breedingCount: number
   maxBreedingRounds: number
+  nightFeedCount: number
+  dayFeedCount: number
+  nightsSurvived: number
+  nightEventsTriggered: number
   eventLog: { id: string; message: string; type: string; timestamp: number }[]
   score?: GameScore
   selectedBirdId?: string
@@ -64,6 +80,7 @@ export interface GameScore {
   avgHealth: number
   breedingBonus: number
   personalityBonus: number
+  nightCareBonus: number
   stars: number
   rank: string
 }

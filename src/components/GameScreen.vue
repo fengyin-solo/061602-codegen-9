@@ -7,7 +7,7 @@ import NestScene from './NestScene.vue'
 import WeatherOverlay from './WeatherOverlay.vue'
 import BirdCard from './BirdCard.vue'
 import EventModal from './EventModal.vue'
-import { WEATHER_COLORS } from '@/utils/constants'
+import { WEATHER_COLORS, DAYNIGHT_COLORS } from '@/utils/constants'
 
 const router = useRouter()
 const {
@@ -52,7 +52,10 @@ const handleCollect = (id: string) => {
     <div
       :class="['absolute inset-0 transition-colors duration-1000 bg-gradient-to-b', WEATHER_COLORS[state.currentWeather]]"
     />
-    <WeatherOverlay :weather="state.currentWeather" />
+    <div
+      :class="['absolute inset-0 transition-colors duration-1000 bg-gradient-to-b', DAYNIGHT_COLORS[state.dayNightPhase]]"
+    />
+    <WeatherOverlay :weather="state.currentWeather" :day-night-phase="state.dayNightPhase" />
 
     <div class="relative z-20 w-full h-full flex flex-col p-4 gap-4 max-w-[1400px] mx-auto">
       <StatusBar :state="state" />
@@ -82,6 +85,7 @@ const handleCollect = (id: string) => {
             :birds="state.birds"
             :berries="state.berries"
             :selected-bird-id="state.selectedBirdId"
+            :day-night-phase="state.dayNightPhase"
             @select-bird="handleSelectBird"
             @collect-berry="handleCollect"
           />

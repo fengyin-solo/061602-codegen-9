@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { GameState } from '@/types/game'
-import { WEATHER_NAMES } from '@/utils/constants'
+import { WEATHER_NAMES, DAYNIGHT_NAMES } from '@/utils/constants'
 
 const props = defineProps<{
   state: GameState
@@ -15,6 +15,15 @@ const weatherClass = computed(() => {
     case 'stormy': return 'bg-gradient-to-r from-purple-600/30 to-gray-700/30'
   }
 })
+
+const dayNightClass = computed(() => {
+  switch (props.state.dayNightPhase) {
+    case 'dawn': return 'bg-gradient-to-r from-orange-400/25 to-pink-300/20'
+    case 'day': return 'bg-gradient-to-r from-amber-300/20 to-yellow-200/15'
+    case 'dusk': return 'bg-gradient-to-r from-rose-400/25 to-purple-400/20'
+    case 'night': return 'bg-gradient-to-r from-indigo-600/35 to-blue-800/30'
+  }
+})
 </script>
 
 <template>
@@ -26,6 +35,11 @@ const weatherClass = computed(() => {
       <div class="flex items-center gap-2 bg-black/30 px-3 py-1.5 rounded-xl">
         <span class="text-2xl">{{ WEATHER_NAMES[state.currentWeather].split(' ')[0] }}</span>
         <span class="text-white font-medium text-sm">{{ WEATHER_NAMES[state.currentWeather].split(' ')[1] }}</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-black/30 px-3 py-1.5 rounded-xl" :class="dayNightClass">
+        <span class="text-lg">{{ DAYNIGHT_NAMES[state.dayNightPhase].split(' ')[0] }}</span>
+        <span class="text-white font-medium text-sm">{{ DAYNIGHT_NAMES[state.dayNightPhase].split(' ')[1] }}</span>
       </div>
 
       <div class="flex items-center gap-2 bg-black/30 px-3 py-1.5 rounded-xl">
